@@ -6,12 +6,14 @@ import numpy as np
 import pytest
 import sys
 import os
+import pandas as pd
 
 # Add parent directory to path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 from ml_from_scratch.classification.knn import KNearestNeighbors, euclidean_distance
 from ml_from_scratch.classification.naive_bayes import NaiveBayes
+from ml_from_scratch.classification.decision_tree import DecisionTreeClassifier, gini_index
 
 class TestEuclideanDistance:
     """Test cases for Euclidean distance function"""
@@ -225,13 +227,7 @@ class TestKNearestNeighbors:
 if __name__ == '__main__':
     pytest.main([__file__, '-v'])
 
-"""
-Add these tests to the bottom of tests/test_classification.py
-Also add this import at the top:
-from ml_from_scratch.classification.naive_bayes import NaiveBayes
-"""
 
-import pandas as pd
 
 
 class TestNaiveBayes:
@@ -477,6 +473,213 @@ class TestNaiveBayes:
         prediction = nb.predict(X_test)
         
         assert prediction[0] in [0, 1]
+
+
+if __name__ == '__main__':
+    pytest.main([__file__, '-v'])
+
+class TestGiniIndex:
+    """Test cases for Gini index calculation"""
+    
+    def test_pure_split(self):
+        """Test Gini index for pure split"""
+        # Perfect split - all class 0 on left, all class 1 on right
+        left = [[1, 2, 0], [1, 3, 0]]
+        right = [[2, 3, 1], [2, 4, 1]]
+        groups = [left, right]
+        classes = [0, 1]
+        
+        gini = gini_index(groups, classes)
+        
+        # Should be 0 for perfect split
+        assert gini < 0.001
+    
+    def test_impure_split(self):
+        """Test Gini index for impure split"""
+        # Mixed classes in both groups
+        left = [[1, 2, 0], [1, 3, 1]]
+        right = [[2, 3, 0], [2, 4, 1]]
+        groups = [left, right]
+        classes = [0, 1]
+        
+        gini = gini_index(groups, classes)
+        
+        # Should be > 0 for impure split
+        assert gini > 0
+
+
+class TestDecisionTreeClassifier:
+    """Test cases for Decision Tree classifier"""
+    
+    def test_simple_classification(self):
+        """Test basic binary classification"""
+        X = np.array([[1, 2], [2, 3], [3, 4], [4, 5],
+                      [5, 6], [6, 7], [7, 8], [8, 9]])
+        y = np.array([0, 0, 0, 0, 1, 1, 1, 1])
+        
+        clf = DecisionTreeClassifier(max_depth=3, min_samples_split=2)
+        clf.fit(X, y)
+        
+        # Test predictions
+        predictions = clf.predict(X)
+        accuracy = (predictions == y).mean()
+        
+        # Should achieve high accuracy on training data
+        assert accuracy >= 0.75
+    
+    def test_example_dataset(self):
+        """Test with example dataset"""
+        # Sample dataset
+        dataset = [
+            [5, 3, 0], [6, 3, 0], [6, 4, 0], [10, 3, 1],
+            [11, 4, 1], [12, 8, 0], [5, 5, 0], [12, 4, 1]
+        ]
+        
+        X = np.array([row[:-1] for row in dataset])
+        y = np.array([row[-1] for row in dataset])
+        
+        clf = DecisionTreeClassifier(max_depth=2, min_samples_split=1)
+        clf.fit(X, y)
+        
+        predictions = clf.predict(X)
+        
+        # Should make predictions
+        assert len(predictions) == len(y)
+        assert all(pred in [0, 1] for pred in predictions)
+    
+    def test_single_sample_prediction(self):
+        """Test prediction with single sample"""
+        X = np.array([[1, 2], [2, 3], [8, 9], [9, 10]])
+        y = np.array([0, 0, 1, 1])
+        
+        clf = DecisionTreeClassifier(max_depth=3)
+        clf.fit(X, y)
+        
+        # Single sample prediction
+        prediction = clf.predict([5, 5])
+        assert prediction in [0, 1]
+    
+    def test_multiclass_classification(self):
+        """Test with more than 2 classes"""
+        X = np.array([[1, 1], [1, 2], [2, 1],
+                      [5, 5], [5, 6], [6, 5],
+                      [9, 9], [9, 10], [10, 9]])
+        y = np.array([0, 0, 0, 1, 1, 1, 2, 2, 2])
+        
+        clf = DecisionTreeClassifier(max_depth=5)
+        clf.fit(X, y)
+        
+        predictions = clf.predict(X)
+        
+        # Should handle 3 classes
+        assert all(pred in [0, 1, 2] for pred in predictions)
+    
+    def test_different_max_depths(self):
+        """Test with different max_depth values"""
+        X = np.array([[1, 2], [2, 3], [3, 4], [4, 5]])
+        y = np.array([0, 0, 1, 1])
+        
+        # Shallow tree
+        clf1 = DecisionTreeClassifier(max_depth=1)
+        clf1.fit(X, y)
+        
+        # Deep tree
+        clf2 = DecisionTreeClassifier(max_depth=10)
+        clf2.fit(X, y)
+        
+        # Both should work
+        pred1 = clf1.predict(X)
+        pred2 = clf2.predict(X)
+        
+        assert len(pred1) == len(y)
+        assert len(pred2) == len(y)
+    
+    def test_score_accuracy(self):
+        """Test accuracy scoring"""
+        X = np.array([[1, 1], [1, 2], [2, 1], [2, 2],
+                      [8, 8], [8, 9], [9, 8], [9, 9]])
+        y = np.array([0, 0, 0, 0, 1, 1, 1, 1])
+        
+        clf = DecisionTreeClassifier(max_depth=5)
+        clf.fit(X, y)
+        
+        accuracy = clf.score(X, y)
+        
+        # Should achieve high accuracy
+        assert accuracy >= 0.75
+    
+    def test_iris_dataset(self):
+        """Test with iris dataset"""
+        from sklearn.datasets import load_iris
+        from sklearn.model_selection import train_test_split
+        
+        iris = load_iris()
+        X_train, X_test, y_train, y_test = train_test_split(
+            iris.data, iris.target, test_size=0.3, random_state=42
+        )
+        
+        clf = DecisionTreeClassifier(max_depth=5, min_samples_split=2)
+        clf.fit(X_train, y_train)
+        
+        accuracy = clf.score(X_test, y_test)
+        
+        # Should achieve reasonable accuracy
+        assert accuracy > 0.80
+    
+    def test_min_samples_split(self):
+        """Test min_samples_split parameter"""
+        X = np.array([[1, 2], [2, 3], [3, 4], [4, 5]])
+        y = np.array([0, 0, 1, 1])
+        
+        # High min_samples_split should create simpler tree
+        clf = DecisionTreeClassifier(max_depth=10, min_samples_split=10)
+        clf.fit(X, y)
+        
+        predictions = clf.predict(X)
+        
+        # Should still make predictions
+        assert len(predictions) == len(y)
+    
+    def test_get_params(self):
+        """Test parameter retrieval"""
+        clf = DecisionTreeClassifier(max_depth=3, min_samples_split=5)
+        
+        X = np.array([[1, 2], [2, 3]])
+        y = np.array([0, 1])
+        clf.fit(X, y)
+        
+        params = clf.get_params()
+        
+        assert 'max_depth' in params
+        assert 'min_samples_split' in params
+        assert 'tree' in params
+        assert params['max_depth'] == 3
+        assert params['min_samples_split'] == 5
+    
+    def test_predict_before_fit_raises_error(self):
+        """Test that predicting before fitting raises error"""
+        clf = DecisionTreeClassifier()
+        X = np.array([[1, 2]])
+        
+        with pytest.raises(ValueError, match="Model has not been fitted"):
+            clf.predict(X)
+    
+    def test_perfect_separation(self):
+        """Test with linearly separable data"""
+        # Use linearly separable data 
+        X = np.array([[0, 0], [0, 1], [1, 0], [1, 1],
+                    [8, 8], [8, 9], [9, 8], [9, 9]])
+        y = np.array([0, 0, 0, 0, 1, 1, 1, 1])
+    
+        clf = DecisionTreeClassifier(max_depth=5)
+        clf.fit(X, y)
+    
+        # Tree should learn pattern easily
+        predictions = clf.predict(X)
+        accuracy = (predictions == y).mean()
+    
+        # Should get high accuracy with linearly separable data
+        assert accuracy >= 0.75
 
 
 if __name__ == '__main__':
