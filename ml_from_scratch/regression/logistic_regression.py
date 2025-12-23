@@ -15,7 +15,6 @@ Gradient Descent Update:
     θ = θ - α * (X^T @ (h - y)) / m
     where α is the learning rate and m is the number of samples
 
-Based on Document 2 - Logistic Regression section
 """
 
 import numpy as np
